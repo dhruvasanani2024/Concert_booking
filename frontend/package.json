@@ -1,0 +1,20 @@
+{
+  "name": "concert-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --env-file=../.env --test",
+    "pretest": "vite build"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^24.1.3",
+    "vite": "^8.4.2"
+  }
+}
