@@ -245,7 +245,7 @@ export default function App() {
       <header>
         <div>
           <small>LIVE / 01 · CONCERT</small>
-          <h1>Afterglow Live</h1>
+          <h1>Concert Ticket booking</h1>
         </div>
         <button
           className="account"
