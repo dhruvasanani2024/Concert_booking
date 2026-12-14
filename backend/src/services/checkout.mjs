@@ -30,7 +30,6 @@ export class SectionCheckout {
       const booking = await store.hold(owner, key, selection)
       if (booking.status === 'HELD') {
         const claim = {
-          id: booking.id,
           fingerprint,
           version: ++this.version,
           until: started + booking.expiresAt - booking.serverTime,
@@ -41,11 +40,6 @@ export class SectionCheckout {
     })
   }
 
-  forget(booking) {
-    for (const seat of booking.seats) {
-      if (this.claims.get(seat)?.id === booking.id) this.claims.delete(seat)
-    }
-  }
 }
 
 // Only public seat maps are shared. The database decides every new hold.

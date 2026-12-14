@@ -54,7 +54,8 @@ export default function App() {
   const [booking, setBooking] = useState(null)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
-  const [recovering, setRecovering] = useState(false)
+  const [readFailures, setReadFailures] = useState(0)
+  const recovering = readFailures > 0
   const left = useCountdown(booking)
   const pendingPayment = booking?.status === 'PAYMENT_PENDING'
   const held = booking?.status === 'HELD'
@@ -79,6 +80,7 @@ export default function App() {
       'booking',
       'pending',
       'quote',
+      'checkoutOwner',
     ])
       sessionStorage.removeItem(key)
     window.location.replace('/')
@@ -101,6 +103,7 @@ export default function App() {
   useEffect(() => {
     const expired = () => {
       setSignedIn(false)
+      setReadFailures(0)
       setBooking(null)
       setModal('login')
     }
@@ -146,7 +149,7 @@ export default function App() {
       }
       setReview(false)
       setBooking(result || null)
-      setRecovering(false)
+      setReadFailures(0)
       select([])
     } catch (e) {
       setError(e.message)
@@ -155,11 +158,11 @@ export default function App() {
           sessionStorage.removeItem('booking')
           sessionStorage.removeItem('details')
           setBooking(null)
-          setRecovering(false)
+          setReadFailures(0)
         } else {
           // A response can be lost after a committed payment. Read its status
           // before allowing another action, even if the first read also fails.
-          setRecovering(true)
+          setReadFailures(count => count + 1)
           setError('Checking your booking. Please wait before trying again.')
         }
       }
@@ -176,8 +179,9 @@ export default function App() {
     const path = window.location.pathname
     const routeId = /^\/(?:payment|booking)\/([0-9a-f-]{36})$/.exec(path)?.[1]
     if (!sessionStorage.token) {
-      for (const key of ['booking', 'pending', 'details', 'quote'])
+      for (const key of ['booking', 'pending', 'details', 'quote','checkoutOwner'])
         sessionStorage.removeItem(key)
+      setDetails({name:'',email:''})
       setReview(false)
       select([])
     }
@@ -218,10 +222,10 @@ export default function App() {
     if (!signedIn || busy || (!recovering && !pendingPayment && !(held && left === 0))) return
     const check = setTimeout(
       () => run(),
-      error ? 4000 : pendingPayment ? 1500 : 200,
+      recovering ? Math.min(8000, 1000 * readFailures) : pendingPayment ? 1500 : 200,
     )
     return () => clearTimeout(check)
-  }, [held && left === 0, pendingPayment, busy, error, signedIn, recovering])
+  }, [held && left === 0, pendingPayment, busy, signedIn, readFailures])
 
   function reviewSelection() {
     setError('')
@@ -406,7 +410,7 @@ export default function App() {
               {busy
                 ? 'Checking…'
                 : held
-                  ? 'Pay now · Demo'
+                  ? 'Pay now'
                   : booking
                     ? 'Choose more seats'
                     : review
@@ -415,16 +419,6 @@ export default function App() {
                         : 'Proceed to payment'
                       : 'Review details'}
             </button>
-          )}
-          {held && left > 0 && (
-            <>
-              <button disabled={busy || recovering} onClick={() => run('release')}>
-                Release seats
-              </button>
-              <button disabled={busy || recovering} onClick={() => run('decline')}>
-                Simulate decline
-              </button>
-            </>
           )}
           <p>Demo checkout · No money is charged.</p>
         </aside>

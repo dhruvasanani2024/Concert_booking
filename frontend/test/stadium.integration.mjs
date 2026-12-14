@@ -21,11 +21,29 @@ test('stadium selection through sign up, timed hold, sale and ticket history', a
     pretendToBeVisual: true,
   })
   const w = dom.window
+  // Node fetch requires the signal constructor from its own runtime.
+  w.AbortSignal = AbortSignal
   t.after(() => w.close())
   w.HTMLDialogElement.prototype.showModal = function () {
     this.open = true
   }
-  w.fetch = (path, opts) => fetch(url + path, opts)
+  let payments = 0
+  let failNextRead = false
+  w.fetch = async (path, opts) => {
+    if (failNextRead && path.startsWith('/api/bookings/')) {
+      failNextRead = false
+      throw Error('offline during first status check')
+    }
+    const response = await fetch(url + path, opts)
+    if (path.endsWith('/pay')) {
+      payments++
+      assert.equal(response.status,200)
+      await response.text()
+      failNextRead = true
+      throw Error('response lost after server commit')
+    }
+    return response
+  }
   const get = (selector) => w.document.querySelector(selector)
   function type(selector, value) {
     const input = get(selector)
@@ -36,7 +54,7 @@ test('stadium selection through sign up, timed hold, sale and ticket history', a
     input.dispatchEvent(new w.Event('input', { bubbles: true }))
   }
   async function until(fn) {
-    for (let i = 0; i < 350; i++) {
+    for (let i = 0; i < 600; i++) {
       if (fn()) return
       await delay(50)
     }
@@ -84,8 +102,18 @@ test('stadium selection through sign up, timed hold, sale and ticket history', a
   await until(() => get('[role=timer]'))
   await until(() => w.location.pathname.startsWith('/payment/'))
   assert.ok(get('aside strong').textContent.includes('3,600'))
+  assert.deepEqual(Array.from(w.document.querySelectorAll('aside button'), b => b.textContent), ['Pay now'])
+  for (const action of ['release', 'decline']) {
+    const response = await fetch(url+'/api/bookings/'+w.sessionStorage.booking+'/'+action, {
+      method: 'POST', headers: {Authorization: 'Bearer '+w.sessionStorage.token}
+    })
+    assert.equal(response.status, 404)
+  }
   get('#primary').click()
+  await until(()=>get('#error')?.textContent.includes('Checking your booking'))
+  assert.equal(get('#primary').disabled,true)
   await until(() => get('aside h2')?.textContent === 'Booking confirmed')
+  assert.equal(payments,1)
   await until(() => w.location.pathname.startsWith('/booking/'))
   get('.account').click()
   await until(() => get('.bookingRow'))

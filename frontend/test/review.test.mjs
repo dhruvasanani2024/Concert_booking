@@ -24,6 +24,13 @@ test('local selection and valid details precede the first hold, losers can retry
     )
   }
   const posts = []
+  let refresh
+  const schedule = w.setTimeout.bind(w)
+  w.setTimeout = (fn,ms,...args) => {
+    if(ms===5000) {refresh=fn; return}
+    return schedule(fn,ms,...args)
+  }
+  let taken=false
   w.fetch = async (path, opts) => {
     if (opts.method === 'GET')
       return {
@@ -31,7 +38,7 @@ test('local selection and valid details precede the first hold, losers can retry
         json: async () => ({
           section: 1,
           price: 2500,
-          states: Array(100).fill('AVAILABLE'),
+          states: Array(100).fill('AVAILABLE').fill(taken?'SOLD':'AVAILABLE',2,3),
         }),
       }
     posts.push({ path, body: JSON.parse(opts.body) })
@@ -68,6 +75,14 @@ test('local selection and valid details precede the first hold, losers can retry
     get('#primary').click()
     await until(() => get('#details'))
   }
+  await until(()=>get('#grid button') && refresh)
+  get('#grid button:nth-child(3)').click()
+  await until(()=>!get('#primary').disabled)
+  taken=true
+  await refresh()
+  await until(()=>get('#error')?.textContent.includes('No longer available: 3'))
+  assert.equal(get('#primary').disabled,true)
+  assert.equal(get('#grid button:nth-child(3)').disabled,true)
   await review(1)
   assert.equal(get('[role=timer]'), null)
   get('#primary').click()

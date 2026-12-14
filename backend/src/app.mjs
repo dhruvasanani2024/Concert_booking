@@ -55,14 +55,8 @@ export function app(store, { serveUI = false } = {}) {
   api.get('/api/bookings/:id', async (req, res) => {
     res.json(await store.booking(req.owner, req.params.id))
   })
-  api.post('/api/bookings/:id/:action', async (req, res) => {
-    const result = await store.booking(
-      req.owner,
-      req.params.id,
-      req.params.action,
-    )
-    if (result.status === 'RELEASED')
-      sections[result.section - 1].forget(result)
+  api.post('/api/bookings/:id/pay', async (req, res) => {
+    const result = await store.booking(req.owner, req.params.id, 'pay')
     inventory.invalidate(result.section)
     res.json(result)
   })
